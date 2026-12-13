@@ -227,30 +227,32 @@ cors.html
 db-transaction.html
 parallel.html
 coroutine.html
-game.html
+flow.html
 process.html
 http-client.html
 redis-session.html
 ```
 
-## 3D 星流跑酷
-
-直接打开：
+## 3D 执行流程演示
 
 ```text
-http://127.0.0.1:8099/demo/game.html
+http://127.0.0.1:8099/demo/flow.html
 ```
 
-玩法：
+由 Blender 渲染的 FastD 请求执行流程：
 
-- `A` / `D` 或 `←` / `→` 左右移动
-- 鼠标拖动 / 手指拖动控制
-- 避开红色数据块
-- 收集青色接口节点
-- 速度会持续提升，撞到障碍物结束
-- 支持开始、暂停式状态切换、重开和本地最高分
+```text
+REQUEST → ROUTER → MIDDLEWARE → CONTROLLER → RESPONSE
+```
 
-实现：单 HTML + Three.js，程序化生成星流、飞船、障碍物和粒子，无外部 3D 模型。
+视频包含星流隧道、执行节点、代码卡片、执行脉冲和最终 FastD 8 标识。
+单页使用 HTML5 `<video>` 播放，支持播放/暂停和返回 Demo。
+
+生成脚本：
+
+```text
+resources/blender/fastd_flow.py
+```
 
 ## 外部依赖说明
 
