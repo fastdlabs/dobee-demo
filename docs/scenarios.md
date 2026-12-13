@@ -227,31 +227,9 @@ cors.html
 db-transaction.html
 parallel.html
 coroutine.html
-flow.html
 process.html
 http-client.html
 redis-session.html
-```
-
-## 3D 执行流程演示
-
-```text
-http://127.0.0.1:8099/demo/flow.html
-```
-
-由 Blender 渲染的 FastD 请求执行流程：
-
-```text
-REQUEST → ROUTER → MIDDLEWARE → CONTROLLER → RESPONSE
-```
-
-视频包含星流隧道、执行节点、代码卡片、执行脉冲和最终 FastD 8 标识。
-单页使用 HTML5 `<video>` 播放，支持播放/暂停和返回 Demo。
-
-生成脚本：
-
-```text
-resources/blender/fastd_flow.py
 ```
 
 ## 外部依赖说明
