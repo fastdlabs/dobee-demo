@@ -182,13 +182,13 @@ curl http://127.0.0.1:9527/http-client-demo
 ## 3D 请求星港
 
 ```text
-http://127.0.0.1:8099/demo/flow-3d.html
+http://127.0.0.1:8099/demo/service-bay.html
 ```
 
-Three.js 单页演示：
+FastD Service Bay 工程剖面单页：
 
-- 请求胶囊沿轨道穿过 Router / Middleware / Controller / Response
-- 点击节点查看对应代码
+- 请求载具沿装配线穿过 Router / Middleware / Controller / Response
+- 点击模块进入剖面并查看代码
 - 切换单请求、12 并发、60 并发
 - 展示 Session 单行闸门、DB/Cache 码头和 Event 冲击波
 - 结尾收束到 FastD 8
