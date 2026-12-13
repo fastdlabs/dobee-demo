@@ -19,4 +19,12 @@ class Flow3dPageTest extends TestCase
         $this->assertStringContainsString('three@0.180.0', $body);
         $this->assertStringContainsString('data-mode="60"', $body);
     }
+
+    public function testStarportLogoAssetIsServed(): void
+    {
+        $response = $this->handleRequest('GET', '/demo/fastd-logo.png');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('image/png', $response->getHeaderLine('Content-Type'));
+    }
 }

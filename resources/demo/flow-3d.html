@@ -41,15 +41,22 @@ button{font:inherit;color:inherit}
 .close{margin-top:18px;align-self:flex-start;border:1px solid var(--line);border-radius:999px;padding:8px 13px;background:transparent;cursor:pointer;font-size:12px}
 .finale{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(2,6,23,.72),rgba(2,6,23,.985));opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
 .finale.show{opacity:1;visibility:visible}
-.finale-card{text-align:center;transform:translateY(10px);transition:transform .8s}
-.finale.show .finale-card{transform:none}
-.finale .mark{font-size:clamp(64px,14vw,158px);font-weight:800;letter-spacing:-.08em;line-height:.8;color:#f8fafc;text-shadow:0 0 80px rgba(34,211,238,.35)}
-.finale .mark span{color:var(--lime)}
-.finale small{display:block;margin-top:18px;color:var(--muted);font:11px ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase}
+.finale-card{text-align:center;transform:translateY(10px) perspective(900px) rotateX(3deg);transition:transform .8s}
+.finale.show .finale-card{transform:perspective(900px) rotateX(3deg)}
+.logo-lockup{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}
+.logo-plate{width:clamp(76px,10vw,116px);height:clamp(76px,10vw,116px);border-radius:22px;background:#f8fafc;display:grid;place-items:center;box-shadow:0 0 0 1px rgba(255,255,255,.42),0 24px 70px rgba(34,211,238,.18);transform:rotate(-3deg)}
+.logo-plate img{width:72%;height:72%;object-fit:contain;display:block}
+.wordmark{font-size:clamp(58px,11vw,132px);font-weight:800;letter-spacing:-.075em;line-height:.78;color:#f8fafc;text-shadow:0 0 70px rgba(34,211,238,.22)}
+.wordmark span{color:var(--lime);margin-left:.05em}
+.tagline{margin:28px 0 0;color:#cbd5e1;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.32em;text-transform:uppercase}
+.final-meta{margin:10px 0 0;color:#64748b;font:10px ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase}
 @media (max-width:760px){.topbar{inset:12px 14px auto}.stage-copy{left:14px;bottom:118px;max-width:270px}.stage-copy p{display:none}.controls{left:14px;bottom:14px;gap:5px}.controls button{padding:8px 10px;font-size:11px}.timeline{left:14px;right:14px;bottom:62px}.inspector{top:62px;right:14px;bottom:88px;width:calc(100vw - 28px)}.stage-pill{display:none}}
 </style>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+}}
 </script>
 </head>
 <body>
@@ -91,14 +98,23 @@ button{font:inherit;color:inherit}
 
   <div class="finale" id="finale">
     <div class="finale-card">
-      <div class="mark">FastD<span>8</span></div>
-      <small>LIGHTWEIGHT PHP API FRAMEWORK</small>
+      <div class="logo-lockup">
+        <div class="logo-plate"><img src="/demo/fastd-logo.png" alt="FastD logo"></div>
+        <div class="wordmark">FastD<span>8</span></div>
+      </div>
+      <p class="tagline">LIGHTWEIGHT PHP API FRAMEWORK</p>
+      <p class="final-meta">REQUEST FLOW · PSR-7 · PSR-15 · COROUTINE READY</p>
     </div>
   </div>
 </div>
 
 <script type="module">
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const canvas = document.getElementById('scene');
 const labelsRoot = document.getElementById('labels');
@@ -116,7 +132,7 @@ const inspectTags = document.getElementById('inspectTags');
 const finale = document.getElementById('finale');
 const pauseButton = document.getElementById('pauseButton');
 
-let mode = 1;
+let mode = Number(new URLSearchParams(location.search).get('mode') || 1);
 let paused = false;
 let selected = null;
 let elapsed = Number(new URLSearchParams(location.search).get('t') || 0);
@@ -136,19 +152,25 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.1;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.45, 0.42);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 
 scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x020617, 1.4));
 const key = new THREE.DirectionalLight(0xffffff, 2.2);
 key.position.set(-4, 12, 10);
 scene.add(key);
-const rim = new THREE.PointLight(0x22d3ee, 18, 40, 2);
+const rim = new THREE.PointLight(0x22d3ee, 11, 40, 2);
 rim.position.set(0, 3, 0);
 scene.add(rim);
-const coreLight = new THREE.PointLight(0xff8a4c, 24, 20, 2);
+const coreLight = new THREE.PointLight(0xff8a4c, 12, 20, 2);
 coreLight.position.set(4.5, 1, 4);
 scene.add(coreLight);
-const responseLight = new THREE.PointLight(0xfb7185, 14, 18, 2);
+const responseLight = new THREE.PointLight(0xfb7185, 8, 18, 2);
 responseLight.position.set(13, 1, 4);
 scene.add(responseLight);
 
@@ -231,6 +253,7 @@ const nodeData = {
     code: '$db = container()\n    ->get(\'medoodb\')\n    ->getDatabase(\'default\');',
     tags: ['medoodb', 'cache', 'coroutine-safe'],
     position: new THREE.Vector3(6.5, -2.4, -2.8),
+    labelOffset: 0.8,
   },
   session: {
     label: 'SESSION LOCK',
@@ -239,7 +262,8 @@ const nodeData = {
     text: '同一 Session 的并发写通过文件锁或 Redis 锁串行化，避免覆盖写入；不同 Session 可以并行。',
     code: '$lock->acquire($sessionId);\ntry {\n    $session->set(\'count\', $n + 1);\n} finally {\n    $lock->release($sessionId);\n}',
     tags: ['file-lock', 'redis-lock', 'session'],
-    position: new THREE.Vector3(-1.5, -2.2, 3.2),
+    position: new THREE.Vector3(0.8, -2.2, 4.6),
+    labelOffset: 0.8,
   },
   response: {
     label: 'RESPONSE',
@@ -260,7 +284,7 @@ function glowMaterial(color, intensity = 1.8) {
   return new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: intensity,
+    emissiveIntensity: intensity * 0.65,
     metalness: 0.45,
     roughness: 0.28,
   });
@@ -276,14 +300,50 @@ function addLabel(key) {
   nodeLabels[key] = el;
 }
 
+const moduleMetal = new THREE.MeshStandardMaterial({ color: 0x08111f, metalness: 0.9, roughness: 0.2 });
+const moduleGlass = new THREE.MeshPhysicalMaterial({ color: 0x0e293b, metalness: 0.55, roughness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.1 });
+
+function addModuleBase(group, color, radius = 1.25, key = 'request') {
+  const base = new THREE.Mesh(new RoundedBoxGeometry(radius * 2, 0.18, radius * 1.35, 4, 0.08), moduleMetal);
+  base.position.y = -1.25;
+  base.userData.nodeKey = key;
+  group.add(base);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.018, 6, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -1.2;
+  group.add(ring);
+
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.92, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = -1.14;
+  group.add(glow);
+
+  const light = new THREE.PointLight(color, 2.4, radius * 4, 2);
+  light.position.y = 0.1;
+  group.add(light);
+}
+
+function addNodeEdges(group, color, radius = 1) {
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 12), new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0.1 }));
+  shell.userData.nodeKey = Object.keys(nodeObjects).find(key => nodeObjects[key] === group) || 'request';
+  group.add(shell);
+  return shell;
+}
+
 function makeNode(key, geometry, color, scale = 1) {
-  const material = glowMaterial(color, 1.5);
+  const material = glowMaterial(color, 1.6);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.scale.setScalar(scale);
   mesh.userData.nodeKey = key;
   const group = new THREE.Group();
   group.position.copy(nodeData[key].position);
   group.add(mesh);
+  const shell = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0.14 }));
+  shell.scale.setScalar(1.22);
+  shell.userData.nodeKey = key;
+  group.add(shell);
+  addModuleBase(group, color, 1.35, key);
   scene.add(group);
   nodeObjects[key] = group;
   nodeMaterials[key] = material;
@@ -296,6 +356,12 @@ const requestHalo = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), new T
 requestHalo.userData.nodeKey = 'request';
 nodeObjects.request.add(requestHalo);
 makeNode('router', new THREE.IcosahedronGeometry(0.8, 0), 0x60a5fa, 1);
+for (let i = 0; i < 3; i++) {
+  const routingRing = new THREE.Mesh(new THREE.TorusGeometry(1.1 + i * 0.13, 0.012, 4, 48), new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.55 }));
+  routingRing.rotation.set(Math.PI / 2, i * 0.7, 0);
+  routingRing.userData.nodeKey = 'router';
+  nodeObjects.router.add(routingRing);
+}
 
 const middlewareGroup = new THREE.Group();
 middlewareGroup.position.copy(nodeData.middleware.position);
@@ -311,6 +377,8 @@ for (let i = 0; i < 3; i++) {
 }
 scene.add(middlewareGroup);
 nodeObjects.middleware = middlewareGroup;
+addModuleBase(middlewareGroup, 0xd7ff3f, 1.5, 'middleware');
+addNodeEdges(middlewareGroup, 0xd7ff3f, 1.7);
 nodeMaterials.middleware = glowMaterial(0xd7ff3f, 1.2);
 addLabel('middleware');
 
@@ -321,6 +389,12 @@ controllerHalo.userData.nodeKey = 'controller';
 nodeObjects.controller.add(controllerHalo);
 makeNode('response', new THREE.TorusGeometry(0.95, 0.08, 8, 40), 0xfb7185, 1);
 nodeObjects.response.rotation.x = Math.PI / 2;
+for (let i = 0; i < 2; i++) {
+  const responseRing = new THREE.Mesh(new THREE.TorusGeometry(1.35 + i * 0.2, 0.012, 4, 64), new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.5 }));
+  responseRing.rotation.x = Math.PI / 2;
+  responseRing.userData.nodeKey = 'response';
+  nodeObjects.response.add(responseRing);
+}
 
 // DI satellites
 const satellites = [];
@@ -342,6 +416,7 @@ for (let i = 0; i < 6; i++) {
 }
 scene.add(poolGroup);
 nodeObjects.pool = poolGroup;
+addModuleBase(poolGroup, 0x22d3ee, 1.15, 'pool');
 nodeMaterials.pool = glowMaterial(0x22d3ee, 1.0);
 addLabel('pool');
 
@@ -354,6 +429,7 @@ sessionGate.userData.nodeKey = 'session';
 sessionGroup.add(sessionGate);
 scene.add(sessionGroup);
 nodeObjects.session = sessionGroup;
+addModuleBase(sessionGroup, 0xfbbf24, 0.95, 'session');
 nodeMaterials.session = glowMaterial(0xfbbf24, 1.0);
 addLabel('session');
 
@@ -385,14 +461,14 @@ const pathLine = new THREE.Mesh(
 );
 scene.add(pathLine);
 const pathGlow = new THREE.Mesh(
-  new THREE.TubeGeometry(curve, 180, 0.09, 6, false),
-  new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
+  new THREE.TubeGeometry(curve, 180, 0.12, 6, false),
+  new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false })
 );
 scene.add(pathGlow);
 
 // Instanced request capsules
 const MAX_REQUESTS = 60;
-const capsuleGeo = new THREE.SphereGeometry(0.18, 10, 10);
+const capsuleGeo = new THREE.SphereGeometry(0.13, 10, 10);
 const capsuleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
 const capsules = new THREE.InstancedMesh(capsuleGeo, capsuleMat, MAX_REQUESTS);
 capsules.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -403,7 +479,47 @@ for (let i = 0; i < MAX_REQUESTS; i++) {
   capsules.setColorAt(i, new THREE.Color(colors[i % colors.length]));
 }
 capsules.instanceColor.needsUpdate = true;
-const requestOffsets = Array.from({ length: MAX_REQUESTS }, (_, i) => i / MAX_REQUESTS);
+const requestOffsets = Array.from({ length: MAX_REQUESTS }, (_, i) => (i * 0.6180339887498949) % 1);
+
+// Glowing packet trails and additive glow points
+const trailPositions = new Float32Array(MAX_REQUESTS * 6);
+const trailColors = new Float32Array(MAX_REQUESTS * 6);
+const trailGeometry = new THREE.BufferGeometry();
+trailGeometry.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+trailGeometry.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+const trailLines = new THREE.LineSegments(trailGeometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
+trailLines.frustumCulled = false;
+scene.add(trailLines);
+
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = 64;
+glowCanvas.height = 64;
+const glowContext = glowCanvas.getContext('2d');
+const glowGradient = glowContext.createRadialGradient(32, 32, 0, 32, 32, 32);
+glowGradient.addColorStop(0, 'rgba(255,255,255,1)');
+glowGradient.addColorStop(0.18, 'rgba(255,255,255,.9)');
+glowGradient.addColorStop(0.5, 'rgba(255,255,255,.28)');
+glowGradient.addColorStop(1, 'rgba(255,255,255,0)');
+glowContext.fillStyle = glowGradient;
+glowContext.fillRect(0, 0, 64, 64);
+const glowTexture = new THREE.CanvasTexture(glowCanvas);
+const glowPositions = new Float32Array(MAX_REQUESTS * 3);
+const glowColors = new Float32Array(MAX_REQUESTS * 3);
+const glowGeometry = new THREE.BufferGeometry();
+glowGeometry.setAttribute('position', new THREE.BufferAttribute(glowPositions, 3));
+glowGeometry.setAttribute('color', new THREE.BufferAttribute(glowColors, 3));
+const packetGlow = new THREE.Points(glowGeometry, new THREE.PointsMaterial({ size: 0.58, map: glowTexture, vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+packetGlow.frustumCulled = false;
+scene.add(packetGlow);
+
+// Continuous data stream along the whole path
+const FLOW_COUNT = 180;
+const flowPositions = new Float32Array(FLOW_COUNT * 3);
+const flowGeometry = new THREE.BufferGeometry();
+flowGeometry.setAttribute('position', new THREE.BufferAttribute(flowPositions, 3));
+const flowPoints = new THREE.Points(flowGeometry, new THREE.PointsMaterial({ color: 0x22d3ee, size: 0.12, map: glowTexture, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+flowPoints.frustumCulled = false;
+scene.add(flowPoints);
 
 // Selection and raycasting
 const raycaster = new THREE.Raycaster();
@@ -453,6 +569,7 @@ pauseButton.addEventListener('click', () => {
   if (!paused && selected) closeInspector();
 });
 document.querySelectorAll('[data-mode]').forEach(button => {
+  button.classList.toggle('active', Number(button.dataset.mode) === mode);
   button.addEventListener('click', () => {
     mode = Number(button.dataset.mode);
     document.querySelectorAll('[data-mode]').forEach(item => item.classList.toggle('active', item === button));
@@ -489,13 +606,59 @@ function updateCapsules(dt) {
     const t = (elapsed * 0.075 + requestOffsets[i] * (mode > 1 ? 1 : 0.12)) % 1;
     const point = curve.getPointAt(t);
     const tangent = curve.getTangentAt(Math.min(0.999, t)).normalize();
+    const lane = mode > 1 ? ((i % 5) - 2) * 0.13 : 0;
+    point.y += lane;
+    point.z += mode > 1 ? (((i % 3) - 1) * 0.08) : 0;
     dummy.position.copy(point);
     dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
-    dummy.scale.set(1.1, 0.72, mode > 1 ? 2.1 : 3.4);
+    dummy.scale.set(1.05, 0.72, mode > 1 ? 1.45 : 3.2);
     dummy.updateMatrix();
     capsules.setMatrixAt(i, dummy.matrix);
   }
   capsules.instanceMatrix.needsUpdate = true;
+
+  const trail = trailGeometry.attributes.position.array;
+  const trailColor = trailGeometry.attributes.color.array;
+  const glow = glowGeometry.attributes.position.array;
+  const glowColor = glowGeometry.attributes.color.array;
+  for (let i = 0; i < MAX_REQUESTS; i++) {
+    const i6 = i * 6;
+    const i3 = i * 3;
+    if (i >= mode) {
+      trail[i6] = trail[i6 + 1] = trail[i6 + 2] = trail[i6 + 3] = trail[i6 + 4] = trail[i6 + 5] = -1000;
+      glow[i3] = glow[i3 + 1] = glow[i3 + 2] = -1000;
+      continue;
+    }
+    const t = (elapsed * 0.075 + requestOffsets[i] * (mode > 1 ? 1 : 0.12)) % 1;
+    const t0 = Math.max(0, t - (mode > 1 ? 0.026 : 0.045));
+    const lane = mode > 1 ? ((i % 5) - 2) * 0.13 : 0;
+    const lateral = mode > 1 ? (((i % 3) - 1) * 0.08) : 0;
+    const head = curve.getPointAt(Math.min(0.999, t));
+    const tail = curve.getPointAt(t0);
+    head.y += lane; head.z += lateral;
+    tail.y += lane; tail.z += lateral;
+    trail[i6] = head.x; trail[i6 + 1] = head.y; trail[i6 + 2] = head.z;
+    trail[i6 + 3] = tail.x; trail[i6 + 4] = tail.y; trail[i6 + 5] = tail.z;
+    const color = new THREE.Color(colors[i % colors.length]);
+    trailColor[i6] = color.r; trailColor[i6 + 1] = color.g; trailColor[i6 + 2] = color.b;
+    trailColor[i6 + 3] = color.r * 0.1; trailColor[i6 + 4] = color.g * 0.1; trailColor[i6 + 5] = color.b * 0.1;
+    glow[i3] = head.x; glow[i3 + 1] = head.y; glow[i3 + 2] = head.z;
+    glowColor[i3] = color.r; glowColor[i3 + 1] = color.g; glowColor[i3 + 2] = color.b;
+  }
+  trailGeometry.attributes.position.needsUpdate = true;
+  trailGeometry.attributes.color.needsUpdate = true;
+  glowGeometry.attributes.position.needsUpdate = true;
+  glowGeometry.attributes.color.needsUpdate = true;
+
+  const flow = flowGeometry.attributes.position.array;
+  for (let i = 0; i < FLOW_COUNT; i++) {
+    const t = (elapsed * 0.055 + i / FLOW_COUNT) % 1;
+    const point = curve.getPointAt(t);
+    flow[i * 3] = point.x;
+    flow[i * 3 + 1] = point.y;
+    flow[i * 3 + 2] = point.z;
+  }
+  flowGeometry.attributes.position.needsUpdate = true;
 }
 
 function updateSatellites(dt) {
@@ -511,7 +674,7 @@ function updateLabels() {
   const point = new THREE.Vector3();
   Object.entries(nodeObjects).forEach(([key, group]) => {
     point.copy(group.position);
-    point.y += 1.8;
+    point.y += nodeData[key].labelOffset ?? 1.8;
     point.project(camera);
     const visible = point.z < 1 && point.x > -1.2 && point.x < 1.2 && point.y > -1.2 && point.y < 1.2;
     const el = nodeLabels[key];
@@ -560,7 +723,7 @@ function animate(now) {
     ring.material.opacity = active ? (1 - phase) * 0.55 : 0;
   });
 
-  renderer.render(scene, camera);
+  composer.render();
   requestAnimationFrame(animate);
 }
 
@@ -568,6 +731,8 @@ function resize() {
   const width = innerWidth;
   const height = innerHeight;
   renderer.setSize(width, height, false);
+  composer.setSize(width, height);
+  bloomPass.setSize(width, height);
   camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
 }
