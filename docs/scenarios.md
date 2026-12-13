@@ -179,22 +179,6 @@ curl http://127.0.0.1:9527/http-client-demo
 - FPM 使用 cURL Client，Swoole 协程使用 SwooleClient
 - 旧版依赖没有上下文中间件或 ClientFactory 时，示例会返回可用性字段，不导致 500
 
-## 3D 请求星港
-
-```text
-http://127.0.0.1:8099/demo/service-bay.html
-```
-
-FastD Service Bay 工程剖面单页：
-
-- 请求载具沿装配线穿过 Router / Middleware / Controller / Response
-- 点击模块进入剖面并查看代码
-- 切换单请求、12 并发、60 并发
-- 展示 Session 单行闸门、DB/Cache 码头和 Event 冲击波
-- 结尾收束到 FastD 8
-
-无外部 3D 模型，全部由 Three.js 程序化生成。
-
 ## 数据 / 缓存
 
 ```bash

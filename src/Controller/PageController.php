@@ -16,9 +16,9 @@ use Throwable;
  */
 final class PageController implements MiddlewareInterface
 {
-    private const PAGES = ['index.html', 'sse.html', 'ai.html', 'di.html', 'middleware.html', 'cache.html', 'database.html', 'swoole.html', 'parallel.html', 'request.html', 'cookie.html', 'upload.html', 'event.html', 'response.html', 'error.html', 'process.html', 'config.html', 'http-client.html', 'coroutine.html', 'service-bay.html', 'redis-session.html', 'cors.html', 'download.html', 'db-transaction.html', 'session-security.html', 'cache-manage.html'];
+    private const PAGES = ['index.html', 'sse.html', 'ai.html', 'di.html', 'middleware.html', 'cache.html', 'database.html', 'swoole.html', 'parallel.html', 'request.html', 'cookie.html', 'upload.html', 'event.html', 'response.html', 'error.html', 'process.html', 'config.html', 'http-client.html', 'coroutine.html', 'redis-session.html', 'cors.html', 'download.html', 'db-transaction.html', 'session-security.html', 'cache-manage.html'];
 
-    private const ASSETS = ['runtime.js', 'fastd-logo.png'];
+    private const ASSETS = ['runtime.js'];
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
@@ -32,12 +32,8 @@ final class PageController implements MiddlewareInterface
                 return new Text(404, 'Demo asset not found');
             }
 
-            $contentType = str_ends_with($file, '.png')
-                ? 'image/png'
-                : 'application/javascript; charset=UTF-8';
-
             return (new Text(200, (string) file_get_contents($file)))
-                ->withHeader('Content-Type', $contentType);
+                ->withHeader('Content-Type', 'application/javascript; charset=UTF-8');
         }
 
         if (!in_array($page, self::PAGES, true)) {
