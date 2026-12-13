@@ -13,6 +13,7 @@ FastD `dobee` 的官方 Demo 包，包含：
 - Swoole Server / 自定义 Listener 示例
 - Swoole 协程并发示例（`/parallel-demo`）
 - 协程连接隔离 / 请求上下文 / Swoole HTTP Client 示例（`/coroutine-demo`、`/context-demo`、`/http-client-demo`）
+- Three.js 3D 请求星港演示（`/demo/flow-3d.html`）
 - HTTP 请求 / Cookie / 上传（大小与类型校验）/ 下载示例
 - 自定义事件 / 响应状态 / 异常处理示例
 - CORS / OPTIONS 示例
@@ -182,6 +183,7 @@ php -S 127.0.0.1:8099 -t web
 | `/cors-demo` | CORS / OPTIONS 预检 |
 | `/db-transaction-demo` | 数据库事务回滚 |
 | `/demo/index.html` | Demo 入口页 |
+| `/demo/flow-3d.html` | Three.js 请求流程 / 并发模式 / 节点代码 |
 
 命令行与进程示例：
 

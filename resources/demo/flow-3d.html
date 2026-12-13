@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FastD 8 · Request Starport</title>
+<style>
+:root{--ink:#e2e8f0;--muted:#8ca3bd;--cyan:#22d3ee;--lime:#d7ff3f;--orange:#ff8a4c;--pink:#fb7185;--panel:rgba(4,10,22,.84);--line:rgba(148,163,184,.22)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#020617;color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+#starport{position:fixed;inset:0;overflow:hidden}
+#scene{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.45) 100%)}
+.topbar{position:absolute;inset:max(16px,env(safe-area-inset-top)) 22px auto;z-index:5;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;z-index:4;pointer-events:none}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;letter-spacing:.02em;text-shadow:0 2px 18px #000}
+.brand-mark{width:30px;height:30px;border:1px solid rgba(34,211,238,.5);border-radius:9px;display:grid;place-items:center;color:var(--cyan);font:12px ui-monospace,monospace;background:rgba(2,6,23,.5)}
+.stage-pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:rgba(2,6,23,.5);backdrop-filter:blur(10px);color:var(--muted);font:11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.labels{position:absolute;inset:0;z-index:3;pointer-events:none}
+.node-label{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;border:1px solid rgba(148,163,184,.25);border-radius:8px;padding:5px 8px;background:rgba(2,6,23,.62);color:#dbeafe;font:10px ui-monospace,monospace;letter-spacing:.08em;white-space:nowrap;backdrop-filter:blur(8px);transition:border-color .2s,color .2s,opacity .2s}
+.node-label:hover{border-color:var(--cyan);color:var(--cyan)}
+.node-label.active{border-color:var(--lime);color:var(--lime)}
+.stage-copy{position:absolute;left:22px;bottom:96px;z-index:3;max-width:420px;pointer-events:none}
+.stage-copy .eyebrow{color:var(--cyan);font:10px ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase;margin-bottom:8px}
+.stage-copy h1{font-size:clamp(25px,4vw,46px);line-height:1.05;letter-spacing:-.03em;margin:0 0 8px;text-shadow:0 8px 40px #000}
+.stage-copy p{margin:0;color:var(--muted);font-size:13px;line-height:1.75}
+.controls{position:absolute;left:22px;bottom:22px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.controls button{border:1px solid var(--line);border-radius:999px;padding:9px 13px;background:rgba(2,6,23,.66);backdrop-filter:blur(10px);cursor:pointer;font-size:12px;transition:border-color .2s,color .2s}
+.controls button:hover,.controls button.active{border-color:var(--cyan);color:var(--cyan)}
+.controls .divider{width:1px;height:22px;background:var(--line);margin:0 3px}
+.timeline{position:absolute;left:22px;right:22px;bottom:74px;z-index:3;height:2px;background:rgba(148,163,184,.16);overflow:hidden;border-radius:2px;pointer-events:none}
+.timeline i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--lime));box-shadow:0 0 14px var(--cyan)}
+.inspector{position:absolute;top:76px;right:22px;bottom:96px;width:min(390px,calc(100vw - 44px));z-index:6;border:1px solid var(--line);border-radius:16px;background:var(--panel);backdrop-filter:blur(18px);padding:22px;display:flex;flex-direction:column;box-shadow:0 30px 100px rgba(0,0,0,.48);opacity:0;transform:translateX(16px);pointer-events:none;transition:opacity .22s,transform .22s}
+.inspector.open{opacity:1;transform:none;pointer-events:auto}
+.inspector .eyebrow{color:var(--lime);font:10px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
+.inspector h2{font-size:25px;letter-spacing:-.02em;margin:8px 0 8px}
+.inspector p{color:var(--muted);font-size:13px;line-height:1.75;margin:0 0 16px}
+.inspector pre{margin:0 0 16px;padding:14px;border:1px solid rgba(148,163,184,.18);border-radius:9px;background:rgba(2,6,23,.72);color:#bae6fd;font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow:auto}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:auto}
+.tag{border:1px solid rgba(34,211,238,.25);border-radius:999px;padding:4px 8px;color:var(--cyan);font:10px ui-monospace,monospace}
+.close{margin-top:18px;align-self:flex-start;border:1px solid var(--line);border-radius:999px;padding:8px 13px;background:transparent;cursor:pointer;font-size:12px}
+.finale{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(2,6,23,.72),rgba(2,6,23,.985));opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.finale.show{opacity:1;visibility:visible}
+.finale-card{text-align:center;transform:translateY(10px);transition:transform .8s}
+.finale.show .finale-card{transform:none}
+.finale .mark{font-size:clamp(64px,14vw,158px);font-weight:800;letter-spacing:-.08em;line-height:.8;color:#f8fafc;text-shadow:0 0 80px rgba(34,211,238,.35)}
+.finale .mark span{color:var(--lime)}
+.finale small{display:block;margin-top:18px;color:var(--muted);font:11px ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase}
+@media (max-width:760px){.topbar{inset:12px 14px auto}.stage-copy{left:14px;bottom:118px;max-width:270px}.stage-copy p{display:none}.controls{left:14px;bottom:14px;gap:5px}.controls button{padding:8px 10px;font-size:11px}.timeline{left:14px;right:14px;bottom:62px}.inspector{top:62px;right:14px;bottom:88px;width:calc(100vw - 28px)}.stage-pill{display:none}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="starport">
+  <canvas id="scene" aria-label="FastD 3D 请求星港"></canvas>
+  <div class="vignette"></div>
+
+  <div class="topbar">
+    <div class="brand"><span class="brand-mark">8</span><span>FastD · REQUEST STARPORT</span></div>
+    <div class="stage-pill" id="stagePill">REQUEST INBOUND</div>
+  </div>
+
+  <div class="labels" id="labels"></div>
+
+  <div class="stage-copy">
+    <div class="eyebrow" id="stageEyebrow">01 / INBOUND</div>
+    <h1 id="stageTitle">一条请求，穿过整座星港</h1>
+    <p id="stageText">点击任意节点查看对应代码；切换并发模式观察协程光轨和连接池占用。</p>
+  </div>
+
+  <div class="timeline"><i id="timelineBar"></i></div>
+  <div class="controls">
+    <button type="button" data-mode="1" class="active">单请求</button>
+    <button type="button" data-mode="12">12 并发</button>
+    <button type="button" data-mode="60">60 并发</button>
+    <span class="divider"></span>
+    <button type="button" id="pauseButton">暂停</button>
+    <button type="button" id="restartButton">重播</button>
+  </div>
+
+  <aside class="inspector" id="inspector" aria-live="polite">
+    <div class="eyebrow" id="inspectEyebrow">NODE</div>
+    <h2 id="inspectTitle"></h2>
+    <p id="inspectText"></p>
+    <pre id="inspectCode"></pre>
+    <div class="tags" id="inspectTags"></div>
+    <button type="button" class="close" id="closeInspector">继续演示</button>
+  </aside>
+
+  <div class="finale" id="finale">
+    <div class="finale-card">
+      <div class="mark">FastD<span>8</span></div>
+      <small>LIGHTWEIGHT PHP API FRAMEWORK</small>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('scene');
+const labelsRoot = document.getElementById('labels');
+const stagePill = document.getElementById('stagePill');
+const stageEyebrow = document.getElementById('stageEyebrow');
+const stageTitle = document.getElementById('stageTitle');
+const stageText = document.getElementById('stageText');
+const timelineBar = document.getElementById('timelineBar');
+const inspector = document.getElementById('inspector');
+const inspectEyebrow = document.getElementById('inspectEyebrow');
+const inspectTitle = document.getElementById('inspectTitle');
+const inspectText = document.getElementById('inspectText');
+const inspectCode = document.getElementById('inspectCode');
+const inspectTags = document.getElementById('inspectTags');
+const finale = document.getElementById('finale');
+const pauseButton = document.getElementById('pauseButton');
+
+let mode = 1;
+let paused = false;
+let selected = null;
+let elapsed = Number(new URLSearchParams(location.search).get('t') || 0);
+let last = performance.now();
+let cameraGoal = new THREE.Vector3(0, 8, 24);
+let targetGoal = new THREE.Vector3(0, 0, 0);
+let cameraTarget = new THREE.Vector3(0, 0, 0);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020617);
+scene.fog = new THREE.FogExp2(0x020617, 0.016);
+
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 160);
+camera.position.set(0, 8, 24);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x020617, 1.4));
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(-4, 12, 10);
+scene.add(key);
+const rim = new THREE.PointLight(0x22d3ee, 18, 40, 2);
+rim.position.set(0, 3, 0);
+scene.add(rim);
+const coreLight = new THREE.PointLight(0xff8a4c, 24, 20, 2);
+coreLight.position.set(4.5, 1, 4);
+scene.add(coreLight);
+const responseLight = new THREE.PointLight(0xfb7185, 14, 18, 2);
+responseLight.position.set(13, 1, 4);
+scene.add(responseLight);
+
+// Star field
+const starCount = 1100;
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+  starPos[i * 3] = (Math.random() - 0.5) * 70;
+  starPos[i * 3 + 1] = (Math.random() - 0.5) * 36;
+  starPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.1, transparent: true, opacity: 0.8 })));
+
+const nebulaCanvas = document.createElement('canvas');
+nebulaCanvas.width = 512;
+nebulaCanvas.height = 512;
+const nebulaContext = nebulaCanvas.getContext('2d');
+const nebulaGradient = nebulaContext.createRadialGradient(256, 256, 10, 256, 256, 250);
+nebulaGradient.addColorStop(0, 'rgba(14,116,144,.55)');
+nebulaGradient.addColorStop(0.35, 'rgba(8,47,73,.22)');
+nebulaGradient.addColorStop(1, 'rgba(2,6,23,0)');
+nebulaContext.fillStyle = nebulaGradient;
+nebulaContext.fillRect(0, 0, 512, 512);
+const nebulaTexture = new THREE.CanvasTexture(nebulaCanvas);
+const nebula = new THREE.Mesh(new THREE.PlaneGeometry(58, 38), new THREE.MeshBasicMaterial({ map: nebulaTexture, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+nebula.position.set(0, 2, -24);
+scene.add(nebula);
+
+// Grid floor
+const grid = new THREE.GridHelper(80, 40, 0x0e7490, 0x0f172a);
+grid.position.y = -3.4;
+grid.material.transparent = true;
+grid.material.opacity = 0.35;
+scene.add(grid);
+
+const nodeData = {
+  request: {
+    label: 'REQUEST',
+    title: '请求进入',
+    eyebrow: '01 / INBOUND',
+    text: '一个 HTTP 请求进入 FastD。FPM 下是独立请求进程，Swoole 下是一个协程请求。',
+    code: 'GET /api/hello\nHost: fastd.local\nX-Request-Id: demo-01',
+    tags: ['PSR-7', 'PSR-15', 'request-id'],
+    position: new THREE.Vector3(-16, 0, 0),
+  },
+  router: {
+    label: 'ROUTER',
+    title: '路由分发',
+    eyebrow: '02 / ROUTER',
+    text: 'Router 根据 method + path 匹配路由，并把控制器交给后续中间件链。',
+    code: "$router->get('/hello',\n    HelloController::class);",
+    tags: ['routing', 'method', 'path'],
+    position: new THREE.Vector3(-9, 0, 2),
+  },
+  middleware: {
+    label: 'MIDDLEWARE',
+    title: '中间件管道',
+    eyebrow: '03 / PIPELINE',
+    text: 'CORS、认证、请求 ID 等中间件按顺序穿过。每个 Gate 都有明确的进入和离开时机。',
+    code: '$kernel->push(CorsMiddleware::class);\n$kernel->push(AuthMiddleware::class);',
+    tags: ['CORS', 'auth', 'request-id'],
+    position: new THREE.Vector3(-2.5, 0, -1.8),
+  },
+  controller: {
+    label: 'CONTROLLER',
+    title: '控制器与依赖注入',
+    eyebrow: '04 / CORE',
+    text: 'Controller 从 DI 容器取得依赖。请求在这里真正执行，DB 和 Cache 沿着各自的连接池停靠。',
+    code: 'return json([\n    \'hello\' => \'FastD\',\n    \'pid\' => getmypid(),\n]);',
+    tags: ['DI', 'PSR-11', 'controller'],
+    position: new THREE.Vector3(4.5, 0, 2.2),
+  },
+  pool: {
+    label: 'DB / CACHE POOL',
+    title: '连接池码头',
+    eyebrow: '05 / RESOURCES',
+    text: 'FPM 复用请求级连接；Swoole 按协程隔离连接。并发模式下，每条光轨都有自己的停靠位。',
+    code: '$db = container()\n    ->get(\'medoodb\')\n    ->getDatabase(\'default\');',
+    tags: ['medoodb', 'cache', 'coroutine-safe'],
+    position: new THREE.Vector3(6.5, -2.4, -2.8),
+  },
+  session: {
+    label: 'SESSION LOCK',
+    title: 'Session 单行闸门',
+    eyebrow: '06 / CONSISTENCY',
+    text: '同一 Session 的并发写通过文件锁或 Redis 锁串行化，避免覆盖写入；不同 Session 可以并行。',
+    code: '$lock->acquire($sessionId);\ntry {\n    $session->set(\'count\', $n + 1);\n} finally {\n    $lock->release($sessionId);\n}',
+    tags: ['file-lock', 'redis-lock', 'session'],
+    position: new THREE.Vector3(-1.5, -2.2, 3.2),
+  },
+  response: {
+    label: 'RESPONSE',
+    title: '响应与事件',
+    eyebrow: '07 / OUTBOUND',
+    text: '响应序列化后返回客户端。Event 以冲击波形式广播，SSE 可以保持长连接持续输出。',
+    code: 'return json([\n    \'ok\' => true,\n    \'request_id\' => $context->requestId,\n]);',
+    tags: ['response', 'event', 'SSE'],
+    position: new THREE.Vector3(13, 0, 0),
+  },
+};
+
+const nodeObjects = {};
+const nodeMaterials = {};
+const nodeLabels = {};
+
+function glowMaterial(color, intensity = 1.8) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: intensity,
+    metalness: 0.45,
+    roughness: 0.28,
+  });
+}
+
+function addLabel(key) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'node-label';
+  el.textContent = nodeData[key].label;
+  el.addEventListener('click', () => selectNode(key));
+  labelsRoot.append(el);
+  nodeLabels[key] = el;
+}
+
+function makeNode(key, geometry, color, scale = 1) {
+  const material = glowMaterial(color, 1.5);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.scale.setScalar(scale);
+  mesh.userData.nodeKey = key;
+  const group = new THREE.Group();
+  group.position.copy(nodeData[key].position);
+  group.add(mesh);
+  scene.add(group);
+  nodeObjects[key] = group;
+  nodeMaterials[key] = material;
+  addLabel(key);
+  return group;
+}
+
+makeNode('request', new THREE.OctahedronGeometry(0.75, 0), 0x22d3ee, 1);
+const requestHalo = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.12 }));
+requestHalo.userData.nodeKey = 'request';
+nodeObjects.request.add(requestHalo);
+makeNode('router', new THREE.IcosahedronGeometry(0.8, 0), 0x60a5fa, 1);
+
+const middlewareGroup = new THREE.Group();
+middlewareGroup.position.copy(nodeData.middleware.position);
+for (let i = 0; i < 3; i++) {
+  const gate = new THREE.Mesh(
+    new THREE.TorusGeometry(1.1 + i * 0.16, 0.035, 6, 36),
+    new THREE.MeshBasicMaterial({ color: 0xd7ff3f, transparent: true, opacity: 0.72 })
+  );
+  gate.position.x = i * 1.2 - 1.2;
+  gate.rotation.y = Math.PI / 2;
+  gate.userData.nodeKey = 'middleware';
+  middlewareGroup.add(gate);
+}
+scene.add(middlewareGroup);
+nodeObjects.middleware = middlewareGroup;
+nodeMaterials.middleware = glowMaterial(0xd7ff3f, 1.2);
+addLabel('middleware');
+
+makeNode('controller', new THREE.IcosahedronGeometry(0.9, 1), 0xff8a4c, 1);
+const controllerHalo = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.018, 4, 64), new THREE.MeshBasicMaterial({ color: 0xffb86b, transparent: true, opacity: 0.4 }));
+controllerHalo.rotation.x = Math.PI / 2;
+controllerHalo.userData.nodeKey = 'controller';
+nodeObjects.controller.add(controllerHalo);
+makeNode('response', new THREE.TorusGeometry(0.95, 0.08, 8, 40), 0xfb7185, 1);
+nodeObjects.response.rotation.x = Math.PI / 2;
+
+// DI satellites
+const satellites = [];
+for (let i = 0; i < 4; i++) {
+  const sat = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xd7ff3f }));
+  sat.userData.nodeKey = 'controller';
+  scene.add(sat);
+  satellites.push(sat);
+}
+
+// Resource docks
+const poolGroup = new THREE.Group();
+poolGroup.position.copy(nodeData.pool.position);
+for (let i = 0; i < 6; i++) {
+  const dock = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.42), new THREE.MeshBasicMaterial({ color: i < 3 ? 0x22d3ee : 0x60a5fa, transparent: true, opacity: 0.65 }));
+  dock.position.set((i % 3) * 0.85 - 0.85, 0, Math.floor(i / 3) * 0.65);
+  dock.userData.nodeKey = 'pool';
+  poolGroup.add(dock);
+}
+scene.add(poolGroup);
+nodeObjects.pool = poolGroup;
+nodeMaterials.pool = glowMaterial(0x22d3ee, 1.0);
+addLabel('pool');
+
+// Session gate (single lane)
+const sessionGroup = new THREE.Group();
+sessionGroup.position.copy(nodeData.session.position);
+const sessionGate = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 6, 30), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+sessionGate.rotation.y = Math.PI / 2;
+sessionGate.userData.nodeKey = 'session';
+sessionGroup.add(sessionGate);
+scene.add(sessionGroup);
+nodeObjects.session = sessionGroup;
+nodeMaterials.session = glowMaterial(0xfbbf24, 1.0);
+addLabel('session');
+
+// Event rings
+const eventRings = [];
+for (let i = 0; i < 3; i++) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.025, 4, 48), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0 }));
+  ring.position.copy(nodeData.response.position);
+  ring.rotation.x = Math.PI / 2;
+  scene.add(ring);
+  eventRings.push(ring);
+}
+
+// Request path
+const curve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-17, 0, 0),
+  new THREE.Vector3(-12, 1.1, 3),
+  new THREE.Vector3(-8, 0.3, 1.5),
+  new THREE.Vector3(-3, -0.5, -1),
+  new THREE.Vector3(1, 0.2, 0.4),
+  new THREE.Vector3(5, 0.8, 2),
+  new THREE.Vector3(9, 0.2, 1),
+  new THREE.Vector3(14, 0, 0),
+  new THREE.Vector3(18, 0, 0),
+]);
+const pathLine = new THREE.Mesh(
+  new THREE.TubeGeometry(curve, 180, 0.018, 5, false),
+  new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.75 })
+);
+scene.add(pathLine);
+const pathGlow = new THREE.Mesh(
+  new THREE.TubeGeometry(curve, 180, 0.09, 6, false),
+  new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+scene.add(pathGlow);
+
+// Instanced request capsules
+const MAX_REQUESTS = 60;
+const capsuleGeo = new THREE.SphereGeometry(0.18, 10, 10);
+const capsuleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+const capsules = new THREE.InstancedMesh(capsuleGeo, capsuleMat, MAX_REQUESTS);
+capsules.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(capsules);
+const dummy = new THREE.Object3D();
+const colors = [0x22d3ee, 0xd7ff3f, 0xff8a4c, 0x60a5fa, 0xfb7185];
+for (let i = 0; i < MAX_REQUESTS; i++) {
+  capsules.setColorAt(i, new THREE.Color(colors[i % colors.length]));
+}
+capsules.instanceColor.needsUpdate = true;
+const requestOffsets = Array.from({ length: MAX_REQUESTS }, (_, i) => i / MAX_REQUESTS);
+
+// Selection and raycasting
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+canvas.addEventListener('pointerup', event => {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(Object.values(nodeObjects), true);
+  const hit = hits.find(item => item.object.userData.nodeKey);
+  if (hit) selectNode(hit.object.userData.nodeKey);
+});
+
+function selectNode(key) {
+  selected = key;
+  const data = nodeData[key];
+  inspectEyebrow.textContent = data.eyebrow;
+  inspectTitle.textContent = data.title;
+  inspectText.textContent = data.text;
+  inspectCode.textContent = data.code;
+  inspectTags.innerHTML = data.tags.map(tag => '<span class="tag">' + tag + '</span>').join('');
+  inspector.classList.add('open');
+  Object.entries(nodeLabels).forEach(([name, el]) => el.classList.toggle('active', name === key));
+  paused = true;
+  pauseButton.textContent = '继续';
+}
+
+function closeInspector() {
+  inspector.classList.remove('open');
+  selected = null;
+  paused = false;
+  pauseButton.textContent = '暂停';
+  Object.values(nodeLabels).forEach(el => el.classList.remove('active'));
+}
+
+document.getElementById('closeInspector').addEventListener('click', closeInspector);
+document.getElementById('restartButton').addEventListener('click', () => {
+  elapsed = 0;
+  paused = false;
+  pauseButton.textContent = '暂停';
+  closeInspector();
+});
+pauseButton.addEventListener('click', () => {
+  paused = !paused;
+  pauseButton.textContent = paused ? '继续' : '暂停';
+  if (!paused && selected) closeInspector();
+});
+document.querySelectorAll('[data-mode]').forEach(button => {
+  button.addEventListener('click', () => {
+    mode = Number(button.dataset.mode);
+    document.querySelectorAll('[data-mode]').forEach(item => item.classList.toggle('active', item === button));
+  });
+});
+
+const stages = [
+  { eyebrow: '01 / INBOUND', title: '一条请求，穿过整座星港', text: '一个 Request 进入 FastD。点击节点，查看每一步的真实代码。', pill: 'REQUEST INBOUND', camera: [-11, 5, 16], target: [-12, 0, 0] },
+  { eyebrow: '02 / ROUTER', title: 'Router 选择轨道', text: 'method + path 匹配控制器，请求进入中间件管道。', pill: 'ROUTE MATCHED', camera: [-6, 5, 16], target: [-8, 0, 1] },
+  { eyebrow: '03 / PIPELINE', title: 'Middleware 依次放行', text: 'CORS、认证、Request ID 从闸门中穿过，顺序明确、可组合。', pill: 'PIPELINE ACTIVE', camera: [-1, 4, 15], target: [-2, 0, -1] },
+  { eyebrow: '04 / CORE', title: 'Controller 执行', text: 'DI 容器注入依赖。DB / Cache 连接在池中停靠，Swoole 下按协程隔离。', pill: 'CORE EXECUTING', camera: [5, 5, 16], target: [5, 0, 1] },
+  { eyebrow: '05 / CONCURRENCY', title: '协程并行推进', text: '切换并发模式：一条光轨变成多条。每个协程有自己的连接对象，Session 锁保证同一会话串行。', pill: 'COROUTINES LIVE', camera: [0, 11, 27], target: [0, 0, 0] },
+  { eyebrow: '06 / OUTBOUND', title: 'Response 汇聚', text: '请求完成，Event 向四周广播。SSE 可以保持连接，持续输出事件流。', pill: 'RESPONSE EMITTED', camera: [8, 6, 21], target: [7, 0, 0] },
+  { eyebrow: '07 / FASTD 8', title: '所有轨道，收束为 FastD 8', text: '轻量、可组合、面向协程。重新播放，或点击任意节点继续探索。', pill: 'FASTD 8', camera: [0, 7, 23], target: [0, 0, 0] },
+];
+
+function lerpCamera(goalPos, goalTarget, dt) {
+  cameraGoal.lerp(new THREE.Vector3(...goalPos), 1 - Math.pow(0.001, dt));
+  targetGoal.lerp(new THREE.Vector3(...goalTarget), 1 - Math.pow(0.001, dt));
+  camera.position.lerp(cameraGoal, 1 - Math.pow(0.002, dt));
+  cameraTarget.lerp(targetGoal, 1 - Math.pow(0.002, dt));
+  camera.lookAt(cameraTarget);
+}
+
+function updateCapsules(dt) {
+  for (let i = 0; i < MAX_REQUESTS; i++) {
+    if (i >= mode) {
+      dummy.position.set(0, -100, 0);
+      dummy.scale.setScalar(0);
+      dummy.updateMatrix();
+      capsules.setMatrixAt(i, dummy.matrix);
+      continue;
+    }
+    const t = (elapsed * 0.075 + requestOffsets[i] * (mode > 1 ? 1 : 0.12)) % 1;
+    const point = curve.getPointAt(t);
+    const tangent = curve.getTangentAt(Math.min(0.999, t)).normalize();
+    dummy.position.copy(point);
+    dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+    dummy.scale.set(1.1, 0.72, mode > 1 ? 2.1 : 3.4);
+    dummy.updateMatrix();
+    capsules.setMatrixAt(i, dummy.matrix);
+  }
+  capsules.instanceMatrix.needsUpdate = true;
+}
+
+function updateSatellites(dt) {
+  const center = nodeData.controller.position;
+  satellites.forEach((sat, i) => {
+    const a = elapsed * 1.3 + i * Math.PI / 2;
+    sat.position.set(center.x + Math.cos(a) * 1.8, center.y + Math.sin(a * 0.9) * 0.7, center.z + Math.sin(a) * 1.8);
+    sat.scale.setScalar(0.85 + Math.sin(a * 2) * 0.15);
+  });
+}
+
+function updateLabels() {
+  const point = new THREE.Vector3();
+  Object.entries(nodeObjects).forEach(([key, group]) => {
+    point.copy(group.position);
+    point.y += 1.8;
+    point.project(camera);
+    const visible = point.z < 1 && point.x > -1.2 && point.x < 1.2 && point.y > -1.2 && point.y < 1.2;
+    const el = nodeLabels[key];
+    el.style.opacity = visible ? '1' : '0';
+    el.style.left = ((point.x + 1) / 2 * 100) + '%';
+    el.style.top = ((1 - point.y) / 2 * 100) + '%';
+  });
+}
+
+function updateStage() {
+  const index = Math.min(stages.length - 1, Math.floor(elapsed / 4));
+  const stage = stages[index];
+  stagePill.textContent = stage.pill;
+  stageEyebrow.textContent = stage.eyebrow;
+  stageTitle.textContent = stage.title;
+  stageText.textContent = stage.text;
+  timelineBar.style.width = Math.min(100, (elapsed / 28) * 100) + '%';
+  lerpCamera(stage.camera, stage.target, 1 / 60);
+  finale.classList.toggle('show', index === 6);
+  document.querySelector('.stage-copy').style.opacity = index === 6 ? '0' : '1';
+  labelsRoot.style.opacity = index === 6 ? '0' : '1';
+}
+
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  if (!paused) elapsed += dt;
+  if (elapsed >= 28) elapsed = 0;
+  updateCapsules(dt);
+  updateSatellites(dt);
+  updateStage();
+  updateLabels();
+
+  const stage = Math.min(6, Math.floor(elapsed / 4));
+  const pulse = 1 + Math.sin(elapsed * 4) * 0.03;
+  nodeObjects.controller.scale.setScalar(pulse);
+  nodeObjects.response.rotation.z += dt * 0.8;
+  nodeObjects.response.rotation.y += dt * 0.3;
+  sessionGate.rotation.z += dt * 0.6;
+  poolGroup.children.forEach((dock, i) => { dock.scale.y = 0.8 + Math.sin(elapsed * 2 + i) * 0.15; });
+
+  eventRings.forEach((ring, i) => {
+    const active = stage >= 5;
+    const phase = (elapsed * 0.75 + i * 0.33) % 1;
+    ring.scale.setScalar(active ? 1 + phase * 2.8 : 0.01);
+    ring.material.opacity = active ? (1 - phase) * 0.55 : 0;
+  });
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+function resize() {
+  const width = innerWidth;
+  const height = innerHeight;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / Math.max(1, height);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
