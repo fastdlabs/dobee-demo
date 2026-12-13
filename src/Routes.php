@@ -13,6 +13,9 @@ use FastD\Demo\Controller\InjectionDemoController;
 use FastD\Demo\Controller\MiddlewareDemoController;
 use FastD\Demo\Controller\CacheManageController;
 use FastD\Demo\Controller\ConfigDemoController;
+use FastD\Demo\Controller\ContextDemoController;
+use FastD\Demo\Controller\CoroutineDemoController;
+use FastD\Demo\Controller\HttpClientDemoController;
 use FastD\Demo\Controller\CorsDemoController;
 use FastD\Demo\Controller\DatabaseTransactionDemoController;
 use FastD\Demo\Controller\DownloadDemoController;
@@ -66,6 +69,9 @@ final class Routes
             ['GET', '/db-demo', DatabaseDemoController::class],
             ['GET', '/swoole-demo', SwooleDemoController::class],
             ['GET', '/parallel-demo', ParallelDemoController::class],
+            ['GET', '/coroutine-demo', CoroutineDemoController::class],
+            ['GET', '/context-demo', ContextDemoController::class],
+            ['GET', '/http-client-demo', HttpClientDemoController::class],
             ['GET', '/demo/{page}', PageController::class],
         ];
     }

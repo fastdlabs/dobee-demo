@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FastD Coroutine Demo</title></head>
+<body style="font-family:system-ui;background:#0f172a;color:#e5e7eb;padding:32px">
+<h1>协程适配示例</h1>
+<p>观察运行时、协程 id、DB/Cache 对象 id、请求上下文和 Client 绑定。</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:18px 0">
+  <button onclick="run('/coroutine-demo')">连接隔离</button>
+  <button onclick="run('/context-demo')">请求上下文</button>
+  <button onclick="run('/http-client-demo')">HTTP Client</button>
+</div>
+<pre id="out" style="background:#0b1220;padding:16px;border-radius:8px;min-height:180px">-</pre>
+<p><a style="color:#38bdf8" href="/demo/index.html">返回 Demo 首页</a></p>
+<script>
+async function run(path){
+  const out=document.getElementById('out');
+  const r=await fetch(path,{headers:{'X-Request-Id':'coroutine-demo-client'}});
+  out.textContent=JSON.stringify(await r.json(),null,2);
+}
+</script>
+</body>
+</html>

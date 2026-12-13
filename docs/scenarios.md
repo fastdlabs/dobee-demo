@@ -165,6 +165,20 @@ curl http://127.0.0.1:9527/event-demo
 curl http://127.0.0.1:9527/config-demo
 ```
 
+## 协程适配
+
+```bash
+curl http://127.0.0.1:9527/coroutine-demo
+curl -H 'X-Request-Id: demo-1' http://127.0.0.1:9527/context-demo
+curl http://127.0.0.1:9527/http-client-demo
+```
+
+- `/coroutine-demo`：返回 runtime、协程 id、DB 连接对象 id、Cache Adapter id、上下文和 Client 绑定状态
+- `/context-demo`：返回 RequestContextMiddleware 注入的 request id / trace id
+- `/http-client-demo`：不传 `url` 时只解析 Client；传 `?url=https://example.com/` 时实际发送 PSR-18 请求
+- FPM 使用 cURL Client，Swoole 协程使用 SwooleClient
+- 旧版依赖没有上下文中间件或 ClientFactory 时，示例会返回可用性字段，不导致 500
+
 ## 数据 / 缓存
 
 ```bash
@@ -212,6 +226,7 @@ config.html
 cors.html
 db-transaction.html
 parallel.html
+coroutine.html
 process.html
 http-client.html
 redis-session.html
@@ -221,7 +236,7 @@ redis-session.html
 
 以下页面是使用说明，不会在 demo 中强制创建外部依赖：
 
-- `http-client.html`：PSR-18 `FastD\Http\Request\Client` 用法
+- `http-client.html`：PSR-18 `ClientInterface` / `ClientFactory` 用法；FPM 使用 cURL，Swoole 使用 SwooleClient
 - `redis-session.html`：Redis Session 配置，要求 `ext-redis`、`fastd/http >= 8.2` 和可用 Redis 服务
 
 ## 测试
