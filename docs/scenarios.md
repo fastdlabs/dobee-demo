@@ -227,10 +227,30 @@ cors.html
 db-transaction.html
 parallel.html
 coroutine.html
+game.html
 process.html
 http-client.html
 redis-session.html
 ```
+
+## 3D 星流跑酷
+
+直接打开：
+
+```text
+http://127.0.0.1:8099/demo/game.html
+```
+
+玩法：
+
+- `A` / `D` 或 `←` / `→` 左右移动
+- 鼠标拖动 / 手指拖动控制
+- 避开红色数据块
+- 收集青色接口节点
+- 速度会持续提升，撞到障碍物结束
+- 支持开始、暂停式状态切换、重开和本地最高分
+
+实现：单 HTML + Three.js，程序化生成星流、飞船、障碍物和粒子，无外部 3D 模型。
 
 ## 外部依赖说明
 

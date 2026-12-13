@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FastD 星流跑酷</title>
+<style>
+:root{--ink:#dbeafe;--muted:#94a3b8;--cyan:#22d3ee;--lime:#d7ff3f;--red:#fb7185;--panel:rgba(6,12,24,.82);--line:rgba(148,163,184,.22)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#020617;color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+#game-shell{position:fixed;inset:0;overflow:hidden}
+#game-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.hud{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(18px,env(safe-area-inset-top)) 22px max(18px,env(safe-area-inset-bottom))}
+.hud-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;letter-spacing:.02em}
+.brand-mark{width:28px;height:28px;border:1px solid rgba(34,211,238,.55);border-radius:8px;display:grid;place-items:center;color:var(--cyan);font-family:ui-monospace,monospace;font-size:12px;box-shadow:0 0 24px rgba(34,211,238,.18)}
+.metrics{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.metric{min-width:82px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(2,6,23,.52);backdrop-filter:blur(12px);text-align:right}
+.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.metric strong{display:block;margin-top:2px;font-family:ui-monospace,monospace;font-size:18px;font-weight:600}
+.metric strong.cyan{color:var(--cyan)}.metric strong.lime{color:var(--lime)}
+.hud-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;color:var(--muted);font-size:12px;line-height:1.7}
+.hint{max-width:420px}
+.hint kbd{border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:rgba(15,23,42,.7);color:var(--ink);font:11px ui-monospace,monospace}
+.overlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at center,rgba(2,6,23,.55),rgba(2,6,23,.92));backdrop-filter:blur(4px)}
+.overlay[hidden]{display:none}
+.card{width:min(560px,100%);padding:32px;border:1px solid var(--line);border-radius:22px;background:var(--panel);box-shadow:0 30px 100px rgba(0,0,0,.5);text-align:center}
+.card .eyebrow{color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+.card h1{font-size:clamp(28px,6vw,48px);line-height:1;margin:14px 0 12px;letter-spacing:-.03em}
+.card h1 span{color:var(--lime)}
+.card p{color:var(--muted);font-size:14px;line-height:1.8;margin:0 auto;max-width:430px}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+.btn{border:1px solid var(--line);border-radius:999px;padding:11px 18px;background:transparent;color:var(--ink);cursor:pointer;transition:transform .2s ease,background .2s ease,border-color .2s ease}
+.btn:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.btn.primary{background:var(--lime);border-color:var(--lime);color:#020617;font-weight:700}
+.btn.primary:hover{background:var(--cyan);border-color:var(--cyan)}
+.score-line{display:flex;gap:24px;justify-content:center;margin-top:18px;color:var(--muted);font:12px ui-monospace,monospace}
+.score-line strong{display:block;color:var(--ink);font-size:22px}
+.mobile-controls{display:none;position:absolute;inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0;z-index:4;justify-content:space-between;padding:0 18px;pointer-events:none}
+.mobile-controls button{pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid rgba(34,211,238,.4);background:rgba(2,6,23,.62);color:var(--cyan);font-size:24px;backdrop-filter:blur(10px)}
+.status{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);color:var(--muted);font:12px ui-monospace,monospace;letter-spacing:.15em;text-transform:uppercase;pointer-events:none;opacity:.7}
+@media (max-width:720px){.hud{padding:14px}.metric{min-width:70px;padding:7px 9px}.metric strong{font-size:15px}.hud-bottom{display:none}.mobile-controls{display:flex}.card{padding:24px;border-radius:18px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="game-shell">
+  <canvas id="game-canvas" aria-label="FastD 星流跑酷 3D 游戏"></canvas>
+
+  <div class="hud">
+    <div class="hud-top">
+      <div class="brand"><span class="brand-mark">8</span><span>FastD / STAR RUNNER</span></div>
+      <div class="metrics">
+        <div class="metric"><small>Score</small><strong class="lime" id="score">0000</strong></div>
+        <div class="metric"><small>Speed</small><strong class="cyan" id="speed">0.0</strong></div>
+        <div class="metric"><small>Best</small><strong id="best">0000</strong></div>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="hint"><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> 移动，拖动鼠标或手指也能控制<br>避开红色数据块，收集青色接口节点。</div>
+      <div>FASTD 8.3 / HYPERSPACE</div>
+    </div>
+  </div>
+
+  <div class="mobile-controls">
+    <button type="button" id="touch-left" aria-label="向左">←</button>
+    <button type="button" id="touch-right" aria-label="向右">→</button>
+  </div>
+
+  <div class="status" id="status">READY</div>
+
+  <div class="overlay" id="menu-overlay">
+    <div class="card">
+      <div class="eyebrow">FastD 8.3 / Interactive Demo</div>
+      <h1>星流<span>跑酷</span></h1>
+      <p>穿过 API 数据流，避开错误请求，收集接口节点。速度会一路上升，直到进入极速。</p>
+      <div class="actions">
+        <button class="btn primary" id="start-button" type="button">开始穿越 →</button>
+        <a class="btn" href="/demo/index.html">返回 Demo</a>
+      </div>
+      <div class="score-line"><span>最高分<strong id="menu-best">0000</strong></span><span>操作<strong>A / D</strong></span></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="over-overlay" hidden>
+    <div class="card">
+      <div class="eyebrow">Signal Lost</div>
+      <h1>撞上<span>数据块</span></h1>
+      <p id="over-copy">这次穿越结束了。调整节奏，再来一次。</p>
+      <div class="score-line"><span>本局得分<strong id="final-score">0000</strong></span><span>最高分<strong id="final-best">0000</strong></span></div>
+      <div class="actions">
+        <button class="btn primary" id="restart-button" type="button">重新穿越 →</button>
+        <a class="btn" href="/demo/index.html">返回 Demo</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('game-canvas');
+const shell = document.getElementById('game-shell');
+const scoreEl = document.getElementById('score');
+const speedEl = document.getElementById('speed');
+const bestEl = document.getElementById('best');
+const menuBestEl = document.getElementById('menu-best');
+const finalScoreEl = document.getElementById('final-score');
+const finalBestEl = document.getElementById('final-best');
+const statusEl = document.getElementById('status');
+const menuOverlay = document.getElementById('menu-overlay');
+const overOverlay = document.getElementById('over-overlay');
+const startButton = document.getElementById('start-button');
+const restartButton = document.getElementById('restart-button');
+
+const BEST_KEY = 'fastd.star-runner.best';
+const PLAYER_Z = 0;
+const SPAWN_Z = -92;
+const DESPAWN_Z = 12;
+const LANES = [-5.2, -2.6, 0, 2.6, 5.2];
+const IS_REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let state = 'menu';
+let score = 0;
+let best = Number(localStorage.getItem(BEST_KEY) || 0);
+let speed = 18;
+let distance = 0;
+let spawnClock = 0;
+let collectClock = 0;
+let lastTime = 0;
+let elapsed = 0;
+let shake = 0;
+let touchDirection = 0;
+let pointerActive = false;
+
+bestEl.textContent = String(best).padStart(4, '0');
+menuBestEl.textContent = String(best).padStart(4, '0');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020617);
+scene.fog = new THREE.FogExp2(0x020617, 0.018);
+
+const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 220);
+camera.position.set(0, 3.2, 10);
+camera.lookAt(0, 0.1, -22);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const ambient = new THREE.HemisphereLight(0x7dd3fc, 0x020617, 1.2);
+scene.add(ambient);
+const key = new THREE.DirectionalLight(0xffffff, 2.1);
+key.position.set(-4, 8, 6);
+scene.add(key);
+const rim = new THREE.PointLight(0x22d3ee, 12, 26, 2);
+rim.position.set(0, 1.6, -3);
+scene.add(rim);
+
+// Star streaks
+const STAR_COUNT = IS_REDUCED ? 180 : 520;
+const stars = [];
+const starPositions = new Float32Array(STAR_COUNT * 6);
+const starColors = new Float32Array(STAR_COUNT * 6);
+const starGeometry = new THREE.BufferGeometry();
+starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+const starMaterial = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 });
+const starLines = new THREE.LineSegments(starGeometry, starMaterial);
+scene.add(starLines);
+
+for (let i = 0; i < STAR_COUNT; i++) {
+  const x = (Math.random() - 0.5) * 34;
+  const y = (Math.random() - 0.5) * 22;
+  const z = -Math.random() * 120;
+  const len = 0.8 + Math.random() * 2.2;
+  const tint = Math.random();
+  stars.push({ x, y, z, len, tint });
+  starColors[i * 6] = tint > 0.7 ? 0.13 : 0.72;
+  starColors[i * 6 + 1] = tint > 0.7 ? 0.83 : 0.9;
+  starColors[i * 6 + 2] = tint > 0.7 ? 0.93 : 0.98;
+  starColors[i * 6 + 3] = 0.13;
+  starColors[i * 6 + 4] = 0.83;
+  starColors[i * 6 + 5] = 0.93;
+}
+
+// Tunnel rings
+const ringGroup = new THREE.Group();
+scene.add(ringGroup);
+const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.36, wireframe: true });
+const rings = [];
+for (let i = 0; i < 18; i++) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(11 + (i % 3), 0.025, 4, 48), ringMaterial);
+  ring.position.z = -8 - i * 7;
+  ringGroup.add(ring);
+  rings.push(ring);
+}
+
+// Player ship
+const player = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.22 });
+const accentMat = new THREE.MeshStandardMaterial({ color: 0xd7ff3f, emissive: 0x3f6212, emissiveIntensity: 1.1, metalness: 0.3, roughness: 0.3 });
+const cyanMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 2.2, metalness: 0.2, roughness: 0.2 });
+const body = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.9, 4), bodyMat);
+body.rotation.x = Math.PI / 2;
+body.position.z = -0.2;
+player.add(body);
+const wing = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.09, 0.62), bodyMat);
+wing.position.set(0, -0.08, 0.2);
+player.add(wing);
+const wingTipL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.42), accentMat);
+wingTipL.position.set(-1.05, -0.08, 0.25);
+player.add(wingTipL);
+const wingTipR = wingTipL.clone();
+wingTipR.position.x = 1.05;
+player.add(wingTipR);
+const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), cyanMat);
+canopy.scale.set(0.8, 0.55, 1.2);
+canopy.position.set(0, 0.3, -0.35);
+player.add(canopy);
+const engine = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), cyanMat);
+engine.scale.set(0.8, 0.8, 1.8);
+engine.position.z = 0.85;
+player.add(engine);
+const engineLight = new THREE.PointLight(0x22d3ee, 7, 8, 2);
+engineLight.position.z = 1.1;
+player.add(engineLight);
+player.position.set(0, 0, PLAYER_Z);
+scene.add(player);
+
+// Object pools
+const obstacleGeometry = new THREE.BoxGeometry(1.25, 1.25, 1.25);
+const wireGeometry = new THREE.EdgesGeometry(obstacleGeometry);
+const obstacles = [];
+const collectibles = [];
+
+function createObstacle() {
+  const group = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 1.15, metalness: 0.45, roughness: 0.3 });
+  const mesh = new THREE.Mesh(obstacleGeometry, material);
+  group.add(mesh);
+  const wire = new THREE.LineSegments(wireGeometry, new THREE.LineBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.7 }));
+  group.add(wire);
+  scene.add(group);
+  group.visible = false;
+  const obstacle = { group, mesh, active: false, spin: 0 };
+  obstacles.push(obstacle);
+  return obstacle;
+}
+
+function createCollectible() {
+  const group = new THREE.Group();
+  const mesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.4, 0),
+    new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 2.4, metalness: 0.3, roughness: 0.2 })
+  );
+  group.add(mesh);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.57, 24), new THREE.MeshBasicMaterial({ color: 0xd7ff3f, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  halo.rotation.x = -Math.PI / 2;
+  group.add(halo);
+  scene.add(group);
+  group.visible = false;
+  const item = { group, mesh, halo, active: false };
+  collectibles.push(item);
+  return item;
+}
+
+for (let i = 0; i < 10; i++) createObstacle();
+for (let i = 0; i < 10; i++) createCollectible();
+
+function randomLane() {
+  return LANES[Math.floor(Math.random() * LANES.length)];
+}
+
+function spawnObstacle() {
+  const obstacle = obstacles.find(o => !o.active);
+  if (!obstacle) return;
+  obstacle.active = true;
+  obstacle.group.visible = true;
+  obstacle.group.position.set(randomLane(), (Math.random() - 0.5) * 2.2, SPAWN_Z - Math.random() * 8);
+  obstacle.group.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+  obstacle.spin = (Math.random() - 0.5) * 1.6;
+}
+
+function spawnCollectible() {
+  const item = collectibles.find(c => !c.active);
+  if (!item) return;
+  item.active = true;
+  item.group.visible = true;
+  item.group.position.set(randomLane(), (Math.random() - 0.5) * 2, SPAWN_Z - Math.random() * 10);
+}
+
+function resetObject(object) {
+  object.active = false;
+  object.group.visible = false;
+}
+
+function burst(position, color) {
+  const count = 18;
+  const positions = new Float32Array(count * 3);
+  const velocities = [];
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = position.x;
+    positions[i * 3 + 1] = position.y;
+    positions[i * 3 + 2] = position.z;
+    velocities.push(new THREE.Vector3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color, size: 0.1, transparent: true, opacity: 1 }));
+  scene.add(points);
+  const started = performance.now();
+  const tick = () => {
+    const age = (performance.now() - started) / 1000;
+    if (age > 0.5) { scene.remove(points); geometry.dispose(); points.material.dispose(); return; }
+    const attr = geometry.attributes.position;
+    for (let i = 0; i < count; i++) { attr.array[i * 3 + 1] += velocities[i].y * 0.016; velocities[i].y -= 0.14 * 0.016; }
+    attr.needsUpdate = true;
+    points.material.opacity = 1 - age * 2;
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+function setOverlay(overlay, hidden) {
+  overlay.hidden = hidden;
+}
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+function resetGame() {
+  score = 0;
+  speed = 18;
+  distance = 0;
+  spawnClock = 0;
+  collectClock = 0;
+  elapsed = 0;
+  shake = 0;
+  touchDirection = 0;
+  player.position.x = 0;
+  player.rotation.x = 0;
+  player.rotation.z = 0;
+  obstacles.forEach(resetObject);
+  collectibles.forEach(resetObject);
+  scoreEl.textContent = '0000';
+  speedEl.textContent = '0.0';
+}
+
+function startGame() {
+  resetGame();
+  state = 'playing';
+  setOverlay(menuOverlay, true);
+  setOverlay(overOverlay, true);
+  setStatus('ESCAPE VELOCITY');
+  lastTime = performance.now();
+}
+
+function gameOver() {
+  state = 'over';
+  setStatus('SIGNAL LOST');
+  best = Math.max(best, score);
+  localStorage.setItem(BEST_KEY, String(best));
+  finalScoreEl.textContent = String(score).padStart(4, '0');
+  finalBestEl.textContent = String(best).padStart(4, '0');
+  menuBestEl.textContent = String(best).padStart(4, '0');
+  bestEl.textContent = String(best).padStart(4, '0');
+  setOverlay(overOverlay, false);
+}
+
+function updateScore() {
+  score = Math.floor(distance * 1.2) + Math.floor(elapsed * 4);
+  scoreEl.textContent = String(score).padStart(4, '0');
+  speedEl.textContent = (speed / 10).toFixed(1);
+}
+
+function onKey(event) {
+  if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') { touchDirection = -1; event.preventDefault(); }
+  if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') { touchDirection = 1; event.preventDefault(); }
+}
+
+function onKeyUp() { touchDirection = 0; }
+
+function onPointer(event) {
+  if (state !== 'playing') return;
+  const rect = canvas.getBoundingClientRect();
+  const normalized = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  player.position.x = THREE.MathUtils.clamp(normalized * 5.4, -5.4, 5.4);
+}
+
+function bindInput() {
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('pointerdown', e => { pointerActive = true; canvas.setPointerCapture?.(e.pointerId); onPointer(e); });
+  canvas.addEventListener('pointermove', e => { if (pointerActive) onPointer(e); });
+  canvas.addEventListener('pointerup', () => { pointerActive = false; });
+  canvas.addEventListener('pointercancel', () => { pointerActive = false; });
+  document.getElementById('touch-left').addEventListener('pointerdown', () => { touchDirection = -1; });
+  document.getElementById('touch-right').addEventListener('pointerdown', () => { touchDirection = 1; });
+  document.getElementById('touch-left').addEventListener('pointerup', () => { touchDirection = 0; });
+  document.getElementById('touch-right').addEventListener('pointerup', () => { touchDirection = 0; });
+  addEventListener('blur', () => { touchDirection = 0; pointerActive = false; });
+  addEventListener('visibilitychange', () => { if (document.hidden) touchDirection = 0; });
+}
+
+function resize() {
+  const width = shell.clientWidth;
+  const height = shell.clientHeight;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / Math.max(1, height);
+  camera.updateProjectionMatrix();
+}
+
+function updateStars(dt) {
+  const positions = starGeometry.attributes.position.array;
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const star = stars[i];
+    star.z += speed * dt * 1.8;
+    if (star.z > DESPAWN_Z) { star.z = -110 - Math.random() * 30; star.x = (Math.random() - 0.5) * 34; star.y = (Math.random() - 0.5) * 22; }
+    const i6 = i * 6;
+    positions[i6] = star.x; positions[i6 + 1] = star.y; positions[i6 + 2] = star.z;
+    positions[i6 + 3] = star.x + (star.tint > 0.7 ? 0.02 : 0.08); positions[i6 + 4] = star.y; positions[i6 + 5] = star.z - Math.min(4, star.len + speed * 0.035);
+  }
+  starGeometry.attributes.position.needsUpdate = true;
+}
+
+function updateRings(dt) {
+  for (const ring of rings) {
+    ring.position.z += speed * dt * 0.9;
+    if (ring.position.z > 14) ring.position.z = -112;
+  }
+}
+
+function updateObjects(dt) {
+  for (const obstacle of obstacles) {
+    if (!obstacle.active) continue;
+    obstacle.group.position.z += speed * dt;
+    obstacle.group.rotation.x += obstacle.spin * dt;
+    obstacle.group.rotation.y += obstacle.spin * 0.7 * dt;
+    if (obstacle.group.position.z > DESPAWN_Z) { resetObject(obstacle); continue; }
+    if (Math.abs(obstacle.group.position.z - PLAYER_Z) < 1.25 && Math.abs(obstacle.group.position.x - player.position.x) < 1.3) {
+      shake = 0.7;
+      burst(obstacle.group.position, 0xfb7185);
+      gameOver();
+      return;
+    }
+  }
+  for (const item of collectibles) {
+    if (!item.active) continue;
+    item.group.position.z += speed * dt;
+    item.group.rotation.y += dt * 2;
+    item.group.rotation.x += dt * 0.8;
+    if (item.group.position.z > DESPAWN_Z) { resetObject(item); continue; }
+    if (Math.abs(item.group.position.z - PLAYER_Z) < 1.3 && Math.abs(item.group.position.x - player.position.x) < 1.1) {
+      resetObject(item);
+      score += 40;
+      burst(item.group.position, 0x22d3ee);
+    }
+  }
+}
+
+function update(dt) {
+  if (state !== 'playing') return;
+  elapsed += dt;
+  speed = Math.min(78, speed + dt * 1.6);
+  distance += speed * dt;
+  updateStars(dt);
+  updateRings(dt);
+
+  const targetX = THREE.MathUtils.clamp(player.position.x + touchDirection * 8.2 * dt, -5.4, 5.4);
+  player.position.x = THREE.MathUtils.lerp(player.position.x, targetX, 0.22);
+  player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, -touchDirection * 0.28, 0.16);
+  player.rotation.x = THREE.MathUtils.lerp(player.rotation.x, Math.sin(elapsed * 3) * 0.03, 0.1);
+
+  spawnClock -= dt;
+  collectClock -= dt;
+  if (spawnClock <= 0) { spawnObstacle(); spawnClock = Math.max(0.18, 0.55 - speed * 0.004); }
+  if (collectClock <= 0) { spawnCollectible(); collectClock = 0.7 + Math.random() * 0.8; }
+
+  updateObjects(dt);
+  updateScore();
+  if (shake > 0) { camera.position.x = (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 2.2); } else { camera.position.x = 0; }
+}
+
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
+  lastTime = now;
+  update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+startButton.addEventListener('click', startGame);
+restartButton.addEventListener('click', startGame);
+bindInput();
+resize();
+addEventListener('resize', resize);
+requestAnimationFrame(animate);
+
+if (new URLSearchParams(location.search).get('autostart') === '1') {
+  startGame();
+}
+</script>
+</body>
+</html>
