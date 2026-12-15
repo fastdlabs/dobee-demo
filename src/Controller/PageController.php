@@ -16,7 +16,7 @@ use Throwable;
  */
 final class PageController implements MiddlewareInterface
 {
-    private const PAGES = ['index.html', 'sse.html', 'ai.html', 'di.html', 'middleware.html', 'cache.html', 'database.html', 'swoole.html', 'parallel.html', 'request.html', 'cookie.html', 'upload.html', 'event.html', 'response.html', 'error.html', 'process.html', 'config.html', 'http-client.html', 'coroutine.html', 'redis-session.html', 'cors.html', 'download.html', 'db-transaction.html', 'session-security.html', 'cache-manage.html'];
+    private const PAGES = ['index.html', 'sse.html', 'ai.html', 'di.html', 'middleware.html', 'cache.html', 'database.html', 'swoole.html', 'parallel.html', 'request.html', 'cookie.html', 'upload.html', 'event.html', 'response.html', 'error.html', 'process.html', 'config.html', 'http-client.html', 'coroutine.html', 'websocket.html', 'redis-session.html', 'cors.html', 'download.html', 'db-transaction.html', 'session-security.html', 'cache-manage.html'];
 
     private const ASSETS = ['runtime.js'];
 
@@ -62,29 +62,38 @@ final class PageController implements MiddlewareInterface
     }
 
     /**
-     * @return array{current: string, swoole_base: string}
+     * @return array{current: string, swoole_base: string, ws_base: string}
      */
     private function runtimeConfig(): array
     {
         $host = '127.0.0.1';
         $port = 9527;
+        $wsHost = '127.0.0.1';
+        $wsPort = 9530;
 
         try {
             $swoole = container()->config('swoole');
             $http = $swoole['servers']['http'] ?? [];
+            $websocket = $swoole['servers']['ws_demo'] ?? [];
             $host = (string) ($http['host'] ?? $host);
             $port = (int) ($http['port'] ?? $port);
+            $wsHost = (string) ($websocket['host'] ?? $wsHost);
+            $wsPort = (int) ($websocket['port'] ?? $wsPort);
         } catch (Throwable) {
             // Keep defaults when swoole config is not part of the host bootstrap.
         }
 
-        if ($host === '0.0.0.0' || $host === '::') {
-            $host = '127.0.0.1';
+        foreach ([&$host, &$wsHost] as &$bindHost) {
+            if ($bindHost === '0.0.0.0' || $bindHost === '::') {
+                $bindHost = '127.0.0.1';
+            }
         }
+        unset($bindHost);
 
         return [
             'current' => container()->getRuntime(),
             'swoole_base' => sprintf('http://%s:%d', $host, $port),
+            'ws_base' => sprintf('ws://%s:%d', $wsHost, $wsPort),
         ];
     }
 }

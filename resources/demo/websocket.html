@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FastD WebSocket Demo</title>
+<style>
+:root{--bg:#070b13;--panel:#0d1522;--line:#263647;--ink:#dbe8f5;--muted:#8096ad;--cyan:#38d9f5;--lime:#d7ff3f;--orange:#ff9a4d;--red:#fb7185}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#102436 0,#070b13 55%);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"PingFang SC",sans-serif;min-height:100vh}
+main{max-width:1120px;margin:0 auto;padding:32px 22px 60px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:24px}.eyebrow{color:var(--cyan);font:10px ui-monospace,monospace;letter-spacing:.18em;text-transform:uppercase;margin-bottom:8px}h1{font-size:clamp(28px,5vw,48px);line-height:1;letter-spacing:-.04em;margin:0 0 10px}p{color:var(--muted);font-size:13px;line-height:1.75;margin:0;max-width:700px}
+.badge{border:1px solid var(--line);border-radius:3px;padding:7px 10px;font:10px ui-monospace,monospace;letterspacing:.1em;white-space:nowrap;background:rgba(0,0,0,.2)}.badge.ok{color:var(--lime);border-color:rgba(215,255,63,.4)}.badge.bad{color:var(--red);border-color:rgba(251,113,133,.4)}.badge.idle{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:16px}.panel{background:rgba(7,14,25,.86);border:1px solid var(--line);border-radius:5px;padding:18px;box-shadow:0 18px 60px rgba(0,0,0,.25)}.panel h2{margin:0 0 12px;font-size:15px;font-weight:600}.endpoint{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.endpoint code{color:var(--cyan);font:12px ui-monospace,monospace;background:#050b13;border:1px solid #1c2e3e;border-radius:3px;padding:6px 8px}.controls{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.controls button,.send button{border:1px solid var(--line);border-radius:3px;padding:8px 11px;background:#0b1725;color:var(--ink);cursor:pointer;font:11px ui-monospace,monospace}.controls button:hover{border-color:var(--cyan);color:var(--cyan)}.controls button:disabled{opacity:.35;cursor:not-allowed}.send{display:flex;gap:7px;margin-top:12px}.send input{flex:1;min-width:0;background:#050b13;border:1px solid var(--line);border-radius:3px;color:var(--ink);padding:9px 10px;font:12px ui-monospace,monospace}.send button{border-color:var(--cyan);color:var(--cyan)}
+pre{background:#040910;border:1px solid #172838;border-radius:3px;padding:12px;min-height:260px;max-height:420px;overflow:auto;margin:0;color:#b9d5e5;font:11px/1.65 ui-monospace,monospace;white-space:pre-wrap}.cmd{margin:0 0 16px;padding:12px;background:#050b13;border:1px solid #172838;border-radius:3px;color:#c7d9e6;font:11px/1.7 ui-monospace,monospace}.cmd b{color:var(--lime)}.note{font-size:12px;color:var(--muted);line-height:1.8}.note code{color:var(--cyan)}a{color:var(--cyan)}.foot{margin-top:18px;color:#5f7488;font:10px ui-monospace,monospace;letter-spacing:.08em}.log-time{color:#526b80}.log-in{color:var(--cyan)}.log-out{color:var(--lime)}.log-err{color:var(--red)}
+@media(max-width:800px){main{padding:20px 14px 50px}.layout{grid-template-columns:1fr}.top{flex-direction:column}.badge{align-self:flex-start}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><div class="eyebrow">FastD / Realtime Transport</div><h1>WebSocket Demo</h1><p>通过独立 Swoole WebSocket Server 建立双向连接。支持 ping、echo、broadcast，并且不会影响宿主现有的 HTTP 服务。</p></div>
+    <div class="badge idle" id="status">DISCONNECTED</div>
+  </div>
+  <div class="layout">
+    <section class="panel">
+      <h2>Connection</h2>
+      <div class="endpoint">Endpoint <code id="endpoint">-</code></div>
+      <div class="controls">
+        <button type="button" id="connect">连接</button>
+        <button type="button" id="disconnect" disabled>断开</button>
+        <button type="button" id="ping" disabled>Ping</button>
+        <button type="button" id="echo" disabled>Echo</button>
+        <button type="button" id="broadcast" disabled>Broadcast</button>
+      </div>
+      <div class="send"><input id="message" value="hello FastD" placeholder="message"><button type="button" id="send" disabled>发送自定义文本</button></div>
+      <h2 style="margin-top:22px">Frame log</h2>
+      <pre id="log">连接后这里显示 WebSocket frame。</pre>
+    </section>
+    <aside class="panel">
+      <h2>协议约定</h2>
+      <div class="cmd"><b>ping</b> → pong<br><b>echo</b> → echo<br><b>broadcast</b> → 所有已连接客户端</div>
+      <p class="note">页面通过 <code>window.__DEMO_RUNTIME__.ws_base</code> 获取地址。先启动独立服务：</p>
+      <div class="cmd">php bin/console demo:websocket</div>
+      <p class="note">或指定端口：</p>
+      <div class="cmd">php bin/console demo:websocket --port=9530</div>
+      <p class="note">FPM 环境不支持原生 WebSocket 长连接；可继续使用 <a href="/demo/sse.html">SSE Demo</a> 或轮询作为降级方案。</p>
+      <p class="foot">FASTD / WS DEMO / SESSIONLESS TRANSPORT</p>
+    </aside>
+  </div>
+</main>
+<script>
+(function () {
+  const runtime = window.__DEMO_RUNTIME__ || {};
+  const endpoint = runtime.ws_base || 'ws://127.0.0.1:9530';
+  const endpointEl = document.getElementById('endpoint');
+  const statusEl = document.getElementById('status');
+  const logEl = document.getElementById('log');
+  const messageEl = document.getElementById('message');
+  const buttons = ['connect', 'disconnect', 'ping', 'echo', 'broadcast', 'send'].reduce((map, id) => { map[id] = document.getElementById(id); return map; }, {});
+  let socket = null;
+
+  endpointEl.textContent = endpoint;
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = 'badge ' + (kind || 'idle');
+  }
+
+  function log(direction, data) {
+    const time = new Date().toLocaleTimeString();
+    logEl.textContent += '\n[' + time + '] ' + direction + ' ' + (typeof data === 'string' ? data : JSON.stringify(data));
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function connected(value) {
+    ['disconnect', 'ping', 'echo', 'broadcast', 'send'].forEach(id => { buttons[id].disabled = !value; });
+    buttons.connect.disabled = value;
+  }
+
+  function send(payload) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) { log('ERR', 'not connected'); return; }
+    const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    socket.send(text);
+    log('OUT', text);
+  }
+
+  buttons.connect.addEventListener('click', () => {
+    if (socket && socket.readyState <= WebSocket.OPEN) return;
+    setStatus('CONNECTING', 'idle');
+    logEl.textContent = 'Connecting to ' + endpoint + ' ...';
+    socket = new WebSocket(endpoint);
+
+    socket.addEventListener('open', () => {
+      setStatus('CONNECTED', 'ok');
+      connected(true);
+      log('SYS', 'open');
+    });
+    socket.addEventListener('message', event => {
+      try { log('IN', JSON.parse(event.data)); } catch (error) { log('IN', event.data); }
+    });
+    socket.addEventListener('error', () => { setStatus('ERROR', 'bad'); log('ERR', 'WebSocket error; is demo:websocket running?'); });
+    socket.addEventListener('close', () => { setStatus('DISCONNECTED', 'idle'); connected(false); log('SYS', 'closed'); });
+  });
+
+  buttons.disconnect.addEventListener('click', () => { if (socket) socket.close(); });
+  buttons.ping.addEventListener('click', () => send({ type: 'ping', message: 'ping from ' + new Date().toISOString() }));
+  buttons.echo.addEventListener('click', () => send({ type: 'echo', message: messageEl.value }));
+  buttons.broadcast.addEventListener('click', () => send({ type: 'broadcast', message: messageEl.value }));
+  buttons.send.addEventListener('click', () => send(messageEl.value));
+  messageEl.addEventListener('keydown', event => { if (event.key === 'Enter' && !buttons.send.disabled) buttons.send.click(); });
+})();
+</script>
+</body>
+</html>

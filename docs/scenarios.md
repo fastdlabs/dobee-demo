@@ -179,6 +179,31 @@ curl http://127.0.0.1:9527/http-client-demo
 - FPM 使用 cURL Client，Swoole 协程使用 SwooleClient
 - 旧版依赖没有上下文中间件或 ClientFactory 时，示例会返回可用性字段，不导致 500
 
+## WebSocket
+
+WebSocket 是独立 Swoole 服务，不影响现有 HTTP Server：
+
+```bash
+php bin/console demo:websocket
+# ws://127.0.0.1:9530
+```
+
+页面：
+
+```text
+http://127.0.0.1:8099/demo/websocket.html
+```
+
+消息协议：
+
+```text
+{"type":"ping"}
+{"type":"echo","message":"hello"}
+{"type":"broadcast","message":"to-all"}
+```
+
+页面默认读取 `window.__DEMO_RUNTIME__.ws_base`。FPM 下请使用 SSE/轮询降级。
+
 ## 数据 / 缓存
 
 ```bash
