@@ -12,6 +12,8 @@ FastD `dobee` 的官方 Demo 包，包含：
 - 数据库事务示例
 - Swoole Server / 自定义 Listener 示例
 - Swoole 协程并发示例（`/parallel-demo`）
+- 协程连接隔离 / 请求上下文 / Swoole HTTP Client 示例（`/coroutine-demo`、`/context-demo`、`/http-client-demo`）
+- Swoole WebSocket 实时通信示例（`demo:websocket`、`/demo/websocket.html`）
 - HTTP 请求 / Cookie / 上传（大小与类型校验）/ 下载示例
 - 自定义事件 / 响应状态 / 异常处理示例
 - CORS / OPTIONS 示例
@@ -121,6 +123,25 @@ Demo 页面内的 API 请求按右侧选择切换：
 php bin/server start
 ```
 
+### 启动 WebSocket Demo
+
+WebSocket 使用独立的 Swoole WebSocket Server，不修改宿主 HTTP Server：
+
+```bash
+php bin/console demo:websocket
+# 默认 ws://127.0.0.1:9530
+```
+
+指定端口：
+
+```bash
+php bin/console demo:websocket --port=9531
+```
+
+打开 [WebSocket Demo 页面](http://127.0.0.1:8099/demo/websocket.html)，页面会自动读取 `window.__DEMO_RUNTIME__.ws_base`。
+FPM 环境不支持原生 WebSocket 长连接，可使用 `/sse` 或轮询作为降级方案。
+
+
 `config/swoole.php` 默认：
 
 ```php
@@ -149,6 +170,7 @@ php -S 127.0.0.1:8099 -t web
 | 执行模型 | 请求级进程 | 常驻 Worker |
 | 协程上下文 | 无 | 有 |
 | `/parallel-demo` | 串行 | 并发 |
+| `/coroutine-demo` | 连接对象稳定 | 按协程隔离 |
 | API 域名来源 | 当前 URL | `config/swoole.php` |
 
 ## 路由
@@ -166,6 +188,9 @@ php -S 127.0.0.1:8099 -t web
 | `/db-demo` | SQLite 写入与访问计数 |
 | `/swoole-demo` | Swoole/CGI 运行时信息 |
 | `/parallel-demo` | Swoole 协程并发 / CGI 串行 |
+| `/coroutine-demo` | 协程 id、DB/Cache 连接对象、上下文和 Client 绑定 |
+| `/context-demo` | 请求 request id / trace id |
+| `/http-client-demo` | 运行时感知的 PSR-18 Client |
 | `/request-demo` | 请求 query/header/cookie/body |
 | `/cookie-demo` | Cookie 读写 |
 | `/upload-demo` | 文件上传（1MB 限制、类型白名单） |
@@ -177,6 +202,7 @@ php -S 127.0.0.1:8099 -t web
 | `/cors-demo` | CORS / OPTIONS 预检 |
 | `/db-transaction-demo` | 数据库事务回滚 |
 | `/demo/index.html` | Demo 入口页 |
+| `/demo/websocket.html` | WebSocket 连接 / ping / echo / broadcast |
 
 命令行与进程示例：
 

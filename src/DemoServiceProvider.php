@@ -9,6 +9,7 @@ use FastD\Container\Container;
 use FastD\Config\FileParser;
 use FastD\Container\ServiceProviderInterface;
 use FastD\Demo\Command\DemoCommand;
+use FastD\Demo\Command\WebSocketDemoCommand;
 use FastD\Demo\Listener\App\DemoEventListener;
 use FastD\Demo\Listener\App\DemoRequestEventListener;
 use FastD\Demo\Listener\Process\DemoSignalListener;
@@ -60,6 +61,7 @@ final class DemoServiceProvider implements ServiceProviderInterface
 
         $commands = (array) $config->parsed->get('command', []);
         $commands[] = DemoCommand::class;
+        $commands[] = WebSocketDemoCommand::class;
         $config->parsed->set('command', array_values(array_unique($commands)));
 
         $process = (array) $config->parsed->get('process', []);
